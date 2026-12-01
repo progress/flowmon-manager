@@ -1,9 +1,20 @@
-# Flowmon Device Manager 1.0.3
+# Flowmon Device Manager 1.0.4
 
 Flowmon Device Manager is a standalone web application for managing multiple
 Flowmon appliances through SSH and REST API. It includes device status,
 performance monitoring, package updates, configuration backups, logs, alerts,
 and credential management.
+
+## Changes in 1.0.4
+
+- Consistent tables and icon actions, clearer license/support expiry labels,
+  and Auto/Light/Dark appearance with a saved user preference.
+- Bounded parallel device checks, progressive results, and retry backoff for
+  unreachable devices; scheduled backups no longer block API requests.
+- Cached certificate lists (15 minutes) and CA lists (four hours), with
+  explicit Refresh actions to request current device data.
+- Backup groups sortable by device name, with name/IP/content search.
+- Verified background package transfers and nginx logs in Manager Diagnostics.
 
 ## Purpose and support
 
@@ -33,18 +44,19 @@ this package includes dependencies for Python **3.12 and 3.13** only.
 
 Download these files from the GitHub release:
 
-- `flowmon-device-manager_1.0.3_amd64.deb` for Debian/Ubuntu, or
-  `flowmon-device-manager-1.0.3.el9.x86_64.rpm` /
-  `flowmon-device-manager-1.0.3.el10.x86_64.rpm` for Enterprise Linux
+- `flowmon-device-manager_1.0.4_amd64.deb` for Debian/Ubuntu, or
+  `flowmon-device-manager-1.0.4.el9.x86_64.rpm` /
+  `flowmon-device-manager-1.0.4.el10.x86_64.rpm` for Enterprise Linux
 - The matching `.sha256` file
 - `README.md` (this guide)
+- `acceptance.json` (exact package checksums and lifecycle test results)
 
 In the download directory:
 
 ```bash
-sha256sum --check flowmon-device-manager_1.0.3_amd64.deb.sha256
+sha256sum --check flowmon-device-manager_1.0.4_amd64.deb.sha256
 # Or, for example, on Enterprise Linux 9:
-sha256sum --check flowmon-device-manager-1.0.3.el9.x86_64.rpm.sha256
+sha256sum --check flowmon-device-manager-1.0.4.el9.x86_64.rpm.sha256
 ```
 
 The result should be `OK`. A checksum detects file corruption; it is not a
@@ -56,8 +68,8 @@ Use a fresh, dedicated host. The installer does not disable existing nginx
 sites; resolve any existing HTTPS service or virtual-host conflicts first.
 
 ```bash
-sudo install -m 0644 flowmon-device-manager_1.0.3_amd64.deb /tmp/
-sudo apt install /tmp/flowmon-device-manager_1.0.3_amd64.deb
+sudo install -m 0644 flowmon-device-manager_1.0.4_amd64.deb /tmp/
+sudo apt install /tmp/flowmon-device-manager_1.0.4_amd64.deb
 sudo systemctl status fdm.service --no-pager
 ```
 
@@ -72,9 +84,9 @@ On Enterprise Linux, use the matching RPM instead:
 # Review this host-wide SELinux boolean before enabling it.
 sudo setsebool -P httpd_can_network_connect 1
 # EL 9 (requires 9.4+ repositories with Python 3.12):
-sudo dnf install ./flowmon-device-manager-1.0.3.el9.x86_64.rpm
+sudo dnf install ./flowmon-device-manager-1.0.4.el9.x86_64.rpm
 # EL 10:
-sudo dnf install ./flowmon-device-manager-1.0.3.el10.x86_64.rpm
+sudo dnf install ./flowmon-device-manager-1.0.4.el10.x86_64.rpm
 sudo systemctl status fdm.service --no-pager
 ```
 
@@ -282,10 +294,53 @@ Review diagnostics before sharing: logs can contain internal device names,
 addresses and package filenames. Never attach databases, credential files,
 configuration secrets, or private keys.
 
+Diagnostics include bounded nginx access/error log tails and, when permitted,
+the last 24 hours of nginx service journal entries (up to 1000 entries).
+`nginx/collection.json` identifies missing or unreadable sources. Packaged
+installations write the application's nginx logs to `/var/log/nginx/fdm/`,
+readable by `fdm` without granting access to the full system journal.
+Custom nginx configurations must retain these log paths or provide read
+access to the standard `/var/log/nginx/access.log` and `error.log` files.
+Query strings and credential patterns are redacted; review all logs before sharing.
+
 Device update batches launch in parallel, not one device at a time. An equal
 or newer installed version is not eligible for the selected package.
 
 ## Release validation
+
+### Dependency audit
+
+Version 1.0.4 retains the existing frontend dependency lock. The release audit
+reported React Router 7.18.4 advisories affecting server-side/framework modes,
+and a Windows command-execution advisory in `cross-spawn` 7.0.6.
+This application uses client-side `BrowserRouter`, not the affected
+server-rendered modes. `cross-spawn` is an indirect ESLint development
+dependency and is not included in the customer packages; supported builds
+run on Linux.
+
+Patched dependency downloads were denied by the configured registry (HTTP 403),
+so the existing locked versions were retained. This is not a clean dependency
+audit. Reassess these findings before enabling server-side rendering or using
+the development tooling on Windows.
+
+### Operating-system acceptance
+
+Version 1.0.4 passed upgrades from 1.0.3, uninstall retention, and clean
+application installation on Rocky Linux 9.8, Rocky Linux 10.2, and Debian 13.
+Debian removal and purge both retained private application data. Existing
+records, encrypted credentials, configuration, TLS keys and proxy state were
+verified across the lifecycle; original data was restored and synthetic test
+records were removed. Clean installations generated new secrets and TLS keys,
+enforced the initial password change, and passed unprivileged service,
+HTTPS/API, served-asset hash, and nginx diagnostics checks.
+
+See the release's `acceptance.json` for the tested package checksums and full
+results. These were clean application installations on the same hosts after
+uninstall, not fresh operating-system installations. Ubuntu, RHEL, AlmaLinux,
+SELinux enforcing, host reboot, and live appliance firmware updates were not
+tested in this run. Both Rocky Linux hosts had SELinux disabled.
+
+The 1.0.3 results below are historical.
 
 Version 1.0.3 passed fresh installation on Debian 13.7 and upgrades from 1.0.1
 on Rocky Linux 9.8 and 10.2. All three passed same-version reinstallation,
